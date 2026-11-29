@@ -1517,9 +1517,10 @@ function 绑定() {
   任务.设回调({
     打开日志: (t) => {
       绑定查看(t);
-      $('bmStart').textContent = t.状态 === 'done' ? '再开一个（后台）' : '再开一个（后台）';
-      $('bmStart').disabled = false;
       设模式(t.模式);
+      // 设模式会按模式改写按钮文案，所以在它之后覆盖
+      $('bmStart').textContent = '再开一个（后台）';
+      $('bmStart').disabled = false;
       $('buildMask').style.display = 'flex';
     },
     下载: 保存产物,
