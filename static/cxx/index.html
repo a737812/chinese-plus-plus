@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chinese++ Studio · 用网页写出原生程序</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/studio/css/studio.css">
+<link rel="stylesheet" href="../vendor/codemirror/codemirror.min.css">
+<link rel="stylesheet" href="../vendor/codemirror/addon/fold/foldgutter.min.css">
+<link rel="stylesheet" href="../vendor/codemirror/addon/dialog/dialog.min.css">
+<link rel="stylesheet" href="../vendor/codemirror/addon/hint/show-hint.min.css">
+<link rel="stylesheet" href="/static/cxx/style.css">
+</head>
+<body class="cxx">
+
+<header class="top">
+  <a class="brand" href="/cxx/"><span class="mark">++</span>Chinese<small>++</small> Studio</a>
+  <nav>
+    <a href="/cxx/" aria-current="page">工作台</a>
+    <a href="/studio/learn/?id=cxx-manual">手册</a>
+    <a href="/studio/docs/#cxx">速查</a>
+    <a href="/studio/">ChinesePython</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="chip-lang" id="chipType">Android 原生应用</span>
+  <a class="btn sm" href="/">回论坛</a>
+</header>
+
+<main class="work">
+  <!-- 左：工程类型 + 文件树 + 构建配置 -->
+  <aside class="side">
+    <div class="side-hd">
+      <h4>工程类型</h4>
+      <button class="btn ghost sm mini" id="btnTpl" title="打开模板库（官方模板 / 我的模板）">模板库</button>
+    </div>
+    <div id="types" class="types"></div>
+
+    <div class="side-hd" style="margin-top:16px">
+      <h4>项目文件</h4>
+      <span class="file-ops">
+        <button class="iconbtn" id="btnNewFile" title="新建文件（路径里带 / 就是子目录）">＋</button>
+        <button class="iconbtn" id="btnNewDir" title="新建文件夹">🗀</button>
+        <button class="iconbtn" id="btnUpload" title="上传本地文件到工程">⤒</button>
+      </span>
+    </div>
+    <div id="tree" class="tree"></div>
+    <p class="faint tree-tip">点文件名切换 · 双击改名 · 右键/长按可删除</p>
+
+    <div class="proj-ops">
+      <button class="btn ghost sm" id="btnCopyAll" title="把所有文件的代码一次性复制走">复制全部</button>
+      <button class="btn ghost sm" id="btnClearAll" title="清空所有文件的代码（先自动存档，可恢复）">清空</button>
+      <button class="btn ghost sm" id="btnExport" title="把整个项目导出成 .cxx.json（可再导入）">导出项目</button>
+      <button class="btn ghost sm" id="btnImport" title="导入之前导出的项目或本地源码文件">导入</button>
+      <button class="btn ghost sm" id="btnCheck" title="括号配平、常见写法错误体检">检查</button>
+      <button class="btn ghost sm" id="btnReset" title="把当前文件恢复成模板示例">恢复示例</button>
+    </div>
+
+    <details class="cfgbox" id="cfgBox" open>
+    <summary>构建配置</summary>
+    <div class="cfg">
+      <label>应用名<input id="appName" value="我的原生应用" maxlength="40"></label>
+      <label class="only-android">包名<input id="pkgName" value="com.chineseplus.demo" spellcheck="false"></label>
+      <label class="only-android">版本<input id="appVer" value="1.0.0" maxlength="20"></label>
+      <div class="row only-android">
+        <label style="flex:1">minSdk<input id="minSdk" type="number" value="24"></label>
+        <label style="flex:1">targetSdk<input id="targetSdk" type="number" value="34"></label>
+      </div>
+      <div class="only-android">
+        <div class="lbl">ABI</div>
+        <div class="abis" id="abis"></div>
+      </div>
+      <label class="only-android">图标（PNG，自动生成 5 种密度）
+        <input id="icon" type="file" accept="image/png,image/jpeg">
+      </label>
+      <div class="only-android">
+        <div class="lbl">签名</div>
+        <select id="signMode">
+          <option value="debug">debug 签名（能装能跑，不能上架）</option>
+          <option value="own">用自己的 keystore（打包时自动签）</option>
+        </select>
+
+        <div id="signBox" class="sign-box" style="display:none">
+          <input id="signKey" type="file" accept=".jks,.keystore,application/octet-stream">
+          <input id="signAlias" placeholder="别名 alias" spellcheck="false" autocomplete="off">
+          <input id="signStorePass" type="password" placeholder="keystore 密码" autocomplete="new-password">
+          <input id="signKeyPass" type="password" placeholder="密钥密码（多数与上面相同）" autocomplete="new-password">
+          <button class="btn ghost sm" id="signClear" type="button">清除签名</button>
+          <p class="faint" id="signState" style="margin:6px 0 0"></p>
+        </div>
+
+        <p class="faint" id="signHint" style="margin:6px 0 0"></p>
+      </div>
+    </div>
+    </details>
+  </aside>
+
+  <!-- 中：编辑器 -->
+  <section class="mid">
+    <div class="bar">
+      <button class="btn sm primary" id="btnRun" title="Ctrl+Enter：远端 gcc 真编译并执行">▶ 运行</button>
+      <button class="btn sm" id="btnStop" disabled title="终止运行中的程序">■ 停止</button>
+      <button class="btn sm build" id="btnBuild" title="用真编译器产出可安装/可执行的产物">打包 APK</button>
+      <button class="btn sm ghost" id="btnPkg" title="导出源码工程 ZIP，自己本地构建">导出工程</button>
+      <span class="spacer"></span>
+      <button class="btn sm ghost" id="btnCopy" title="一键复制当前文件全部代码">📋 复制</button>
+      <button class="btn sm ghost" id="btnFmt" title="重排缩进（字符串和注释不动）">格式化</button>
+      <button class="btn sm ghost" id="btnTrans" title="看看中文关键字被翻成了什么">翻译</button>
+      <button class="btn sm ghost" id="btnArchive" title="自动保存 / 手动保存的历史版本">🗂 存档</button>
+      <button class="btn sm ghost" id="btnHall" title="把当前作品发到代码大厅">📢 发布</button>
+      <a class="btn sm ghost" id="btnHelp" href="/learn/cxx" target="_blank" rel="noopener" title="使用手册：工程类型、真编译、真打包怎么用">? 帮助</a>
+      <span class="save-slot">
+        <span class="faint" id="saveTip">未保存</span>
+        <button class="btn sm ghost" id="btnSave" title="立即保存（Ctrl+S）">💾 保存</button>
+      </span>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <div class="editor" id="editor"></div>
+    <div class="term">
+      <div class="term-bar">
+        <span id="termTitle">终端</span>
+        <span class="spacer"></span>
+        <label class="stdin">标准输入<input id="stdin" placeholder="程序要读的输入，每行一个值"></label>
+        <select id="runMode" class="mini" title="真编译：代码发到远端 gcc 14.1 编译执行；解释器：完全离线，只覆盖 C 子集">
+          <option value="real">真编译 · gcc 14.1</option>
+          <option value="local">解释器 · 离线</option>
+        </select>
+        <button class="btn sm ghost" id="btnClear">清空</button>
+      </div>
+      <pre class="term-out" id="out">按「运行」看输出。浏览器里跑的是内置解释器（C 子集，Worker 线程，可停止）；下载的工程走真编译器。</pre>
+    </div>
+  </section>
+
+  <!-- 右：说明 + 打包 -->
+  <aside class="right">
+    <h4 id="typeName">Android 原生应用</h4>
+    <p class="muted" id="typeDesc"></p>
+    <dl class="meta">
+      <dt>产物</dt><dd id="typeOut">app-release.apk</dd>
+      <dt>工具链</dt><dd id="typeTool">NDK r26 + Gradle</dd>
+      <dt>入口</dt><dd id="typeEntry">安卓主函数</dd>
+      <dt>文件</dt><dd id="typeFiles">1 个</dd>
+    </dl>
+
+    <button class="btn primary build-big" id="btnBuild2">打包 APK</button>
+    <button class="btn ghost build-big" id="btnPkg2" style="margin-top:8px">导出工程</button>
+    <p class="faint" id="buildHint" style="margin:8px 0 0"></p>
+
+    <div class="hint" id="typeHint" style="margin-top:14px"></div>
+
+    <h4 style="margin-top:18px">中文关键字</h4>
+    <div class="kw" id="kwList"></div>
+  </aside>
+</main>
+
+<!-- 模板库 -->
+<div class="mask" id="tplMask" style="display:none">
+  <div class="win">
+    <div class="win-hd">
+      <b>模板库</b>
+      <span class="faint" style="margin-left:10px;font-size:12px">官方模板开箱即用 · 我的模板来自你保存过的工程</span>
+      <button class="btn ghost sm right" id="closeTpl">✕ 关闭</button>
+    </div>
+    <div class="win-tabs">
+      <button class="wtab active" data-tab="official">官方模板</button>
+      <button class="wtab" data-tab="mine">我的模板</button>
+      <span class="spacer"></span>
+      <button class="btn ghost sm" id="saveAsTpl" title="把当前项目存成我的模板">＋ 存为模板</button>
+    </div>
+    <div class="win-body" id="tplList"></div>
+  </div>
+</div>
+
+<!-- 存档 -->
+<div class="mask" id="archiveMask" style="display:none">
+  <div class="win">
+    <div class="win-hd">
+      <b>🗂 代码存档</b>
+      <span class="faint" style="margin-left:10px;font-size:12px">本地优先恢复 · 云端为压缩备份</span>
+      <button class="btn ghost sm right" id="closeArchive">✕ 关闭</button>
+    </div>
+    <div class="win-tabs">
+      <button class="wtab active" data-mode="auto">自动保存</button>
+      <button class="wtab" data-mode="manual">手动保存</button>
+    </div>
+    <div class="win-body" id="archiveList"><div class="faint" style="padding:24px;text-align:center">加载中…</div></div>
+  </div>
+</div>
+
+<!-- 源码详情 -->
+<div class="mask" id="sourceMask" style="display:none">
+  <div class="win" style="max-width:860px">
+    <div class="win-hd">
+      <b>📄 备份详情</b>
+      <span class="faint" style="margin-left:10px;font-size:12px" id="sourceMeta"></span>
+      <button class="btn ghost sm right" id="closeSource">✕ 关闭</button>
+    </div>
+    <div class="win-body" id="sourceBody"></div>
+  </div>
+</div>
+
+<!-- 翻译结果 -->
+<div class="mask" id="transMask" style="display:none">
+  <div class="win" style="max-width:900px">
+    <div class="win-hd">
+      <b>中文关键字翻译结果</b>
+      <span class="faint" style="margin-left:10px;font-size:12px" id="transMeta"></span>
+      <button class="btn ghost sm right" id="closeTrans">✕ 关闭</button>
+    </div>
+    <div class="win-tabs">
+      <button class="btn ghost sm" id="copyTrans">📋 复制翻译后的代码</button>
+      <span class="faint" style="font-size:12px;margin-left:8px">这段代码可以直接喂给 gcc / clang</span>
+    </div>
+    <div class="win-body"><pre class="source-code" id="transCode"></pre></div>
+  </div>
+</div>
+
+<!-- 云端构建（真产物） -->
+<div class="mask" id="buildMask" style="display:none">
+  <div class="win" style="max-width:720px">
+    <div class="win-hd">
+      <b id="bmTitle">打包 APK</b>
+      <span class="faint" style="margin-left:10px;font-size:12px" id="bmSub"></span>
+      <button class="btn ghost sm right" id="closeBuild">✕ 关闭</button>
+    </div>
+    <div class="win-body">
+      <div class="bm-note" id="bmIntro"></div>
+
+      <div id="bmConnect">
+        <div class="bm-modes">
+          <button class="bm-mode on" data-mode="official" id="modeOfficial">官方令牌 · 免注册</button>
+          <button class="bm-mode" data-mode="own" id="modeOwn">用自己的 GitHub 令牌</button>
+        </div>
+
+        <div id="bmOfficial">
+          <p class="bm-off-note">
+            不用注册 GitHub，直接用本站官方令牌构建。产物仍然是 GitHub Actions 用真 NDK / gcc 编出来的，
+            不是网页拼的 zip。为了让所有人都能用，官方额度有限：<b>每 IP 每小时 3 次、每天 10 次</b>，
+            同时最多 2 个构建在跑，其余排队。一次大约 2–5 分钟。
+          </p>
+          <p class="faint" style="margin:6px 0 0">代码会推到一个私有仓库编译，构建完就删分支。介意的话用下面「自己的令牌」。</p>
+        </div>
+
+        <div id="bmOwn" style="display:none">
+          <div class="bm-row">
+            <input id="ghToken" type="password" autocomplete="off" placeholder="粘贴 GitHub 令牌（ghp_… 或 github_pat_…）">
+            <button class="btn primary sm" id="ghConnect">连接并开始构建</button>
+          </div>
+          <details class="bm-help">
+            <summary>怎么拿令牌（30 秒，免费）</summary>
+            <ol>
+              <li>打开 <a href="https://github.com/settings/tokens/new" target="_blank" rel="noopener">github.com/settings/tokens/new</a></li>
+              <li>Note 随便填，Expiration 选 30 天</li>
+              <li>勾选 <b>repo</b> 和 <b>workflow</b>，页面底部点 Generate token</li>
+              <li>复制 ghp_… 粘到上面。令牌只存在你浏览器里，不上传我们的服务器</li>
+            </ol>
+            <p class="faint" style="margin:6px 0 0">用细粒度令牌也行：Contents 读写 + Actions 读写 + Workflows 读写，只授权给新建的那个仓库。</p>
+          </details>
+        </div>
+      </div>
+
+      <div id="bmRun" style="display:none">
+        <div class="bm-steps" id="bmSteps"></div>
+        <pre class="bm-log" id="bmLog"></pre>
+      </div>
+
+      <div class="bm-foot">
+        <button class="btn primary sm" id="bmStart" style="display:none">开始构建</button>
+        <button class="btn ghost sm" id="bmExport">只导出源码工程（ZIP）</button>
+        <button class="btn ghost sm" id="bmDisconnect" style="display:none">断开 GitHub</button>
+        <span class="spacer"></span>
+        <span class="faint" id="bmHint"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="../vendor/codemirror/codemirror.min.js"></script>
+<script src="../vendor/codemirror/mode/clike/clike.min.js"></script>
+<script src="../vendor/codemirror/addon/edit/closebrackets.min.js"></script>
+<script src="../vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+<script src="../vendor/codemirror/addon/fold/foldcode.min.js"></script>
+<script src="../vendor/codemirror/addon/fold/foldgutter.min.js"></script>
+<script src="../vendor/codemirror/addon/fold/brace-fold.min.js"></script>
+<script src="../vendor/codemirror/addon/selection/active-line.min.js"></script>
+<script src="../vendor/codemirror/addon/comment/comment.min.js"></script>
+<script src="../vendor/codemirror/addon/search/searchcursor.min.js"></script>
+<script src="../vendor/codemirror/addon/search/search.min.js"></script>
+<script src="../vendor/codemirror/addon/dialog/dialog.min.js"></script>
+<script src="../vendor/codemirror/addon/hint/show-hint.min.js"></script>
+<script src="../vendor/codemirror/addon/hint/anyword-hint.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
