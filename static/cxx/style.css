@@ -389,6 +389,8 @@ select.mini {
 
 /* ---------- 后台任务：顶栏按钮 + 抽屉面板 ---------- */
 .taskbtn { position: relative; }
+/* .btn 自带 display:inline-flex，会盖掉 hidden 属性 */
+.taskbtn[hidden] { display: none !important; }
 .taskbtn b {
   display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 2px;
   border-radius: 999px; background: var(--line-strong); color: var(--fg-soft);

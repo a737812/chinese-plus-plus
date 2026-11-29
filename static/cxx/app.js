@@ -1103,6 +1103,12 @@ async function 跑构建(项, 文件, t, 连) {
     提示(`已产出 ${项.产物名}`);
   } catch (e) {
     if (e && e.取消) return; // 用户自己取消的，不报错
+    if (e && e.手动) {
+      // 自备令牌：编好了，但 GitHub 的产物地址不让网页直连，给个入口去 Actions 下载
+      任务.完成需手动(项, e.手动);
+      提示('编好了，产物在你仓库的 Actions 页面');
+      return;
+    }
     任务.失败(项, e);
     清屏();
     写(`✗ 打包失败：${(e.message || '').split('\n')[0]}`, 'err');
@@ -1120,6 +1126,11 @@ async function 保存产物(t) {
       url = URL.createObjectURL(new Blob([t._字节], { type: 类型 }));
     } else if (t.服务号) {
       url = `/cxx/api/build/${t.服务号}/file`;
+    } else if (t.运行页) {
+      // 自备令牌：产物在 GitHub，浏览器跨域拿不到，直接开那个页面
+      window.open(t.运行页, '_blank', 'noopener');
+      提示('产物在 GitHub 的构建页面，右下角 Artifacts 里下载');
+      return;
     } else {
       提示('产物已经不在了，重新构建一次吧');
       return;

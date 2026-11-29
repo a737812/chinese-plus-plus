@@ -134,6 +134,20 @@ export function 完成(t, 结果) {
   通知();
 }
 
+/** 编好了，但产物在 GitHub 上（浏览器跨域拿不到），给个入口去下载。 */
+export function 完成需手动(t, 信息) {
+  t.状态 = 'done';
+  t.步骤 = '完成';
+  t.结束 = Date.now();
+  t.产物名 = 信息.名 || '产物';
+  t.产物大小 = 信息.大小 || 0;
+  t.运行页 = 信息.页 || t.运行页;
+  t.说明 = '产物在你的仓库 Actions 里，点「下载」会打开那个页面';
+  写日志(t, '✓ 编译完成，但产物要到你自己的仓库下载（浏览器跨域限制）', 'warn');
+  if (t.运行页) 写日志(t, '构建记录：' + t.运行页, 'dim');
+  通知();
+}
+
 export function 失败(t, e) {
   if (t.状态 === 'canceled') return;
   t.状态 = 'error';
@@ -328,7 +342,9 @@ function 画面板() {
     if (t.状态 === 'running') 动作.push(`<button class="tp-btn" data-a="pause" data-id="${t.id}">暂停</button>`);
     if (t.状态 === 'paused') 动作.push(`<button class="tp-btn" data-a="resume" data-id="${t.id}">继续</button>`);
     if (活) 动作.push(`<button class="tp-btn warn" data-a="cancel" data-id="${t.id}">取消</button>`);
-    if (t.状态 === 'done' && (t._字节 || 官方)) 动作.push(`<button class="tp-btn primary" data-a="save" data-id="${t.id}">下载</button>`);
+    if (t.状态 === 'done' && (t._字节 || 官方 || t.运行页)) {
+      动作.push(`<button class="tp-btn primary" data-a="save" data-id="${t.id}">${t._字节 || 官方 ? '下载' : '去仓库下载'}</button>`);
+    }
     动作.push(`<button class="tp-btn" data-a="del" data-id="${t.id}">删除</button>`);
 
     return `<div class="tp-item ${活 ? 'live' : ''}" data-id="${t.id}">

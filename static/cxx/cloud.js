@@ -270,10 +270,23 @@ export async function 云端构建({ 令牌, 仓库, 文件们, 后缀们, 日�
   const 产物 = (产物表.artifacts || []).find((a) => a.name === 'build') || (产物表.artifacts || [])[0];
   if (!产物) throw new Error('构建成功但没有产物：检查工作流里的「收集产物」步骤');
 
-  // 跨域重定向时浏览器会自动去掉 Authorization，签名地址不需要它
-  const 压缩包 = await fetch(`${API}/repos/${全名}/actions/artifacts/${产物.id}/zip`, {
-    headers: { Authorization: 'Bearer ' + 令牌 },
-  });
+  // 跨域重定向时浏览器会自动去掉 Authorization，签名地址不需要它。
+  // 但 GitHub 会 302 到 Azure Blob，那边没有 CORS 头 → 浏览器直连必然 "Failed to fetch"。
+  // 这不是网络抖动，是浏览器的硬限制，所以退化成「去 Actions 页面下载」，并说清楚原因。
+  let 压缩包;
+  try {
+    压缩包 = await fetch(`${API}/repos/${全名}/actions/artifacts/${产物.id}/zip`, {
+      headers: { Authorization: 'Bearer ' + 令牌 },
+    });
+  } catch (e) {
+    const 错 = new Error('产物要到你自己的仓库下载：浏览器的跨域限制挡住了 GitHub 的产物地址');
+    错.手动 = {
+      名: '产物（在 GitHub）',
+      大小: 产物.size_in_bytes || 0,
+      页: 跑.html_url,
+    };
+    throw 错;
+  }
   if (!压缩包.ok) throw new Error(`下载产物失败：HTTP ${压缩包.status}`);
   const 内容 = await 解压ZIP(new Uint8Array(await 压缩包.arrayBuffer()));
 
