@@ -153,7 +153,7 @@ async function 确保有提交(全名, 令牌, 默认分支, 日志 = () => {}) 
 }
 
 /* ---------------- 主流程 ---------------- */
-export async function 云端构建({ 令牌, 仓库, 文件们, 后缀们, 日志 = () => {}, 步骤 = () => {}, 信号 }) {
+export async function 云端构建({ 令牌, 仓库, 文件们, 后缀们, 日志 = () => {}, 步骤 = () => {}, 信号, 闸门 }) {
   const 我 = await 校验令牌(令牌);
   const 全名 = `${我.login}/${仓库}`;
 
@@ -190,7 +190,7 @@ export async function 云端构建({ 令牌, 仓库, 文件们, 后缀们, 日�
   const 树 = [];
   let 序 = 0;
   for (const [名, 内容] of 文件们) {
-    if (信号 && 信号.aborted) throw new Error('已取消');
+    if (信号 && 信号.aborted) { const e = new Error('已取消'); e.取消 = true; throw e; }
     const 字节 = typeof 内容 === 'string' ? new TextEncoder().encode(内容) : 内容;
     let r;
     try {
@@ -243,7 +243,8 @@ export async function 云端构建({ 令牌, 仓库, 文件们, 后缀们, 日�
   步骤('编译');
   let 跑 = null;
   for (let i = 0; i < 200; i++) {
-    if (信号 && 信号.aborted) throw new Error('已取消');
+    if (信号 && 信号.aborted) { const e = new Error('已取消'); e.取消 = true; throw e; }
+    if (闸门) await 闸门(); // 「暂停」时卡在这里，继续时放行
     await 睡(3000);
     const 列表 = await gh(`/repos/${全名}/actions/runs?event=workflow_dispatch&per_page=10`, { 令牌 });
     const 候选 = (列表.workflow_runs || []).filter(

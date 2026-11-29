@@ -16,7 +16,8 @@ static/cxx/     编辑器全部代码（约 5000 行，无压缩）
   lang.js       中文关键字表 + 工程类型定义
   project.js    工程生成器：把源码变成能编译的 Gradle/CMake/Make 工程
   cloud.js      用自己的 GitHub 令牌打包（GitHub Actions）
-  official.js   用官方令牌打包（走本站服务端）
+  official.js   用官方令牌打包（走本站服务端）：提交 / 跟踪 / 取消
+  tasks.js      后台构建任务：关窗继续跑、暂停跟踪、取消、删除
   interp.js     离线解释器（只覆盖 C 子集，明确标注）
   store.js      本地存储 + 存档
   templates.js  模板库
@@ -40,6 +41,16 @@ python3 -m http.server 8080
 - 自备令牌打包：浏览器直连 api.github.com，不需要服务端
 
 想完全离线用，得自己起一套 gcc 编译服务和 GitHub 令牌代理。
+
+## 后台构建任务
+
+一次云端打包 2~5 分钟，构建不绑在弹窗上：
+
+- 关掉弹窗、刷新页面，构建都照跑（官方任务靠服务端任务号续跟）；
+- 顶栏「后台任务 N」按钮点开是任务列表，标了「官方 / 自备」；
+- 每个任务能看日志、暂停跟踪、取消（真让云端停下）、删除、下载。
+
+任务列表存在浏览器 localStorage，不上传。
 
 ## 许可
 

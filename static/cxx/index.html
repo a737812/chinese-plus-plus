@@ -6,10 +6,10 @@
 <title>Chinese++ Studio · 用网页写出原生程序</title>
 <link rel="icon" href="/favicon.ico">
 <link rel="stylesheet" href="/studio/css/studio.css">
-<link rel="stylesheet" href="../vendor/codemirror/codemirror.min.css">
-<link rel="stylesheet" href="../vendor/codemirror/addon/fold/foldgutter.min.css">
-<link rel="stylesheet" href="../vendor/codemirror/addon/dialog/dialog.min.css">
-<link rel="stylesheet" href="../vendor/codemirror/addon/hint/show-hint.min.css">
+<link rel="stylesheet" href="/studio/vendor/codemirror/codemirror.min.css">
+<link rel="stylesheet" href="/studio/vendor/codemirror/addon/fold/foldgutter.min.css">
+<link rel="stylesheet" href="/studio/vendor/codemirror/addon/dialog/dialog.min.css">
+<link rel="stylesheet" href="/studio/vendor/codemirror/addon/hint/show-hint.min.css">
 <link rel="stylesheet" href="/static/cxx/style.css">
 </head>
 <body class="cxx">
@@ -24,8 +24,22 @@
   </nav>
   <span class="spacer"></span>
   <span class="chip-lang" id="chipType">Android 原生应用</span>
+  <button class="btn sm ghost taskbtn" id="btnTasks" hidden title="后台构建任务：关掉弹窗也会继续">
+    后台任务 <b id="taskCount">0</b>
+  </button>
   <a class="btn sm" href="/">回论坛</a>
 </header>
+
+<!-- 后台任务面板（关闭打包弹窗后仍可看进度、暂停、取消） -->
+<div class="task-panel" id="taskPanel" hidden>
+  <div class="tp-hd">
+    <b>后台任务</b>
+    <span class="faint">关掉弹窗不影响构建</span>
+    <button class="tp-x" id="tpClose" title="收起">✕</button>
+  </div>
+  <div class="tp-list" id="tpList"></div>
+  <p class="tp-tip">「暂停」只是暂停跟踪，云端照跑；「取消」才会让云端真的停下。</p>
+</div>
 
 <main class="work">
   <!-- 左：工程类型 + 文件树 + 构建配置 -->
@@ -277,20 +291,20 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="../vendor/codemirror/codemirror.min.js"></script>
-<script src="../vendor/codemirror/mode/clike/clike.min.js"></script>
-<script src="../vendor/codemirror/addon/edit/closebrackets.min.js"></script>
-<script src="../vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
-<script src="../vendor/codemirror/addon/fold/foldcode.min.js"></script>
-<script src="../vendor/codemirror/addon/fold/foldgutter.min.js"></script>
-<script src="../vendor/codemirror/addon/fold/brace-fold.min.js"></script>
-<script src="../vendor/codemirror/addon/selection/active-line.min.js"></script>
-<script src="../vendor/codemirror/addon/comment/comment.min.js"></script>
-<script src="../vendor/codemirror/addon/search/searchcursor.min.js"></script>
-<script src="../vendor/codemirror/addon/search/search.min.js"></script>
-<script src="../vendor/codemirror/addon/dialog/dialog.min.js"></script>
-<script src="../vendor/codemirror/addon/hint/show-hint.min.js"></script>
-<script src="../vendor/codemirror/addon/hint/anyword-hint.min.js"></script>
-<script type="module" src="app.js"></script>
+<script src="/studio/vendor/codemirror/codemirror.min.js"></script>
+<script src="/studio/vendor/codemirror/mode/clike/clike.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/edit/closebrackets.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/edit/matchbrackets.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/fold/foldcode.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/fold/foldgutter.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/fold/brace-fold.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/selection/active-line.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/comment/comment.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/search/searchcursor.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/search/search.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/dialog/dialog.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/hint/show-hint.min.js"></script>
+<script src="/studio/vendor/codemirror/addon/hint/anyword-hint.min.js"></script>
+<script type="module" src="/static/cxx/app.js"></script>
 </body>
 </html>

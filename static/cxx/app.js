@@ -21,7 +21,8 @@ import { 生成工程, 打包ZIP, 规范化 } from './project.js';
 import { 官方模板, 默认模板, 新项目 } from './templates.js';
 import { 格式化 } from './format.js';
 import { 云端构建, 读连接, 存连接, 清连接, 校验令牌 } from './cloud.js';
-import { 官方构建 } from './official.js';
+import { 提交官方, 跟踪官方, 取消官方 } from './official.js';
+import * as 任务 from './tasks.js';
 import * as 库 from './store.js';
 
 const $ = (id) => document.getElementById(id);
@@ -919,25 +920,42 @@ async function 导出工程() {
   }
 }
 
-/* ---------------- 打包：真产物（云端真编译） ---------------- */
-let 构建中 = false;
+/* ---------------- 打包：真产物（云端真编译） ----------------
+   构建不再绑在弹窗上：弹窗只是「其中一个视图」，关掉之后任务继续跑，
+   右上角「后台任务」可以随时回来看、暂停、取消。 */
+let 查看任务 = null;
 
 function 步骤渲染(当前) {
   const 序 = ['仓库', '推送', '触发', '编译', '下载'];
   const i = 序.indexOf(当前);
   $('bmSteps').innerHTML = 序.map((名, k) => {
-    const 态 = i < 0 ? '' : k < i ? 'done' : k === i ? 'now' : '';
-    return `<span class="bm-step ${态}">${k < i ? '✓' : k + 1} ${名}</span>`;
+    const 态 = i < 0 ? (当前 === '完成' ? 'done' : '') : k < i ? 'done' : k === i ? 'now' : '';
+    return `<span class="bm-step ${态}">${k < i || 当前 === '完成' ? '✓' : k + 1} ${名}</span>`;
   }).join('');
 }
 
-function 构建日志(文本, 类 = '') {
+function 渲染任务日志(t) {
   const 框 = $('bmLog');
-  const 行 = document.createElement('div');
-  行.className = 'bm-line ' + 类;
-  行.textContent = 文本;
-  框.appendChild(行);
+  if (!框) return;
+  框.textContent = '';
+  for (const l of t.日志) {
+    const 行 = document.createElement('div');
+    行.className = 'bm-line ' + (l.类 || '');
+    行.textContent = l.文本;
+    框.appendChild(行);
+  }
   框.scrollTop = 框.scrollHeight;
+}
+
+function 绑定查看(t) {
+  查看任务 = t;
+  if (!t) return;
+  $('bmTitle').textContent = t.名;
+  $('bmSub').textContent = `${t.类型名} · ${t.模式 === 'official' ? '官方令牌（免注册）' : '自己的 GitHub 令牌'}`;
+  $('bmIntro').innerHTML = `这个构建跑在云端，<b>关掉弹窗也会继续</b>。右上角「后台任务」里能看到所有在跑的构建，可以暂停跟踪、取消、删除。`;
+  $('bmRun').style.display = '';
+  渲染任务日志(t);
+  步骤渲染(t.步骤);
 }
 
 let 构建模式 = 'official'; // official = 用本站官方令牌（免注册）；own = 用自己的 GitHub 令牌
@@ -967,24 +985,45 @@ function 设模式(模式) {
   }
 }
 
+function 关构建面板() {
+  $('buildMask').style.display = 'none';
+  const 活 = 任务.在跑();
+  if (活) 提示(`构建在后台继续跑，右上角「后台任务 ${活}」可以看进度`);
+}
+
 function 打开构建面板() {
   const t = 类型信息();
   if (!t.云端) { 导出工程(); return; }
+
+  // 有在跑的构建就直接接着看，不用重新填
+  const 在跑 = 任务.全部().filter((x) => x.状态 === 'running' || x.状态 === 'paused');
+  if (在跑.length) {
+    绑定查看(在跑[0]);
+    $('bmStart').textContent = '再开一个（后台）';
+    $('bmStart').disabled = false;
+    $('bmConnect').style.display = '';
+    设模式(构建模式);
+    $('buildMask').style.display = 'flex';
+    return;
+  }
 
   $('bmTitle').textContent = t.产物动作;
   $('bmSub').textContent = '真产物：' + t.产物;
   $('bmIntro').innerHTML = `浏览器里没有 <b>${t.工具链}</b>，所以页面上拼不出 ${t.产物}。
     这里把工程送到一台装了真工具链的机器上编译，编完把 <b>${t.产物}</b> 下载回来。
-    两种方式产物完全一样：<b>官方令牌</b>免注册直接用；<b>自己的令牌</b>推到你的私有仓库。`;
+    两种方式产物完全一样：<b>官方令牌</b>免注册直接用；<b>自己的令牌</b>推到你的私有仓库。<br>
+    <span class="faint">构建在后台跑，弹窗关掉也不会停。</span>`;
   if (项目.类型 === 'kernel-module') {
     $('bmIntro').innerHTML += `<br><br><b style="color:var(--warn,#d97706)">注意</b>：内核模块要在目标机的内核头文件上编，
       云端 runner 的 \`/lib/modules/$(uname -r)/build\` 不存在，多半会失败（报 \`No such file or directory\`）。
       真要用，建议导出工程在本机 \`make\`。`;
   }
+  查看任务 = null;
   $('bmLog').textContent = '';
   $('bmSteps').innerHTML = '';
   $('ghToken').value = '';
   $('bmStart').disabled = false;
+  $('bmStart').textContent = '开始构建';
   $('bmConnect').style.display = '';
   $('bmRun').style.display = 'none';
   设模式(构建模式);
@@ -992,78 +1031,107 @@ function 打开构建面板() {
 }
 
 async function 开始构建() {
-  if (构建中) return;
   const t = 类型信息();
   const 连 = 读连接();
   if (构建模式 === 'own' && !连) { 提示('先连接 GitHub'); return; }
   if (!包名可用()) return;
 
-  $('bmRun').style.display = '';
-  $('bmLog').textContent = '';
-  $('bmSteps').innerHTML = '';
-  构建中 = true;
+  const 项 = 任务.建任务({
+    名: (项目.配置 && 项目.配置.应用名) || 项目.名 || '未命名工程',
+    类型: 项目.类型,
+    类型名: t.名 || t.产物,
+    模式: 构建模式,
+  });
+  绑定查看(项);
+
   $('bmStart').disabled = true;
+  $('bmStart').textContent = '准备中…';
 
   let 文件;
   try {
     await 确保图标();
     const r = 生成工程(项目.类型, 项目.文件, 构建配置(), 图标数据);
     文件 = r.文件;
-    构建日志(`工程 ${文件.length} 个文件，翻译 ${r.翻译数} 处中文关键字`);
+    任务.写日志(项, `工程 ${文件.length} 个文件，翻译 ${r.翻译数} 处中文关键字`);
   } catch (e) {
-    构建日志('✗ 生成工程失败：' + e.message, 'err');
-    构建中 = false; $('bmStart').disabled = false;
+    任务.失败(项, e);
+    $('bmStart').disabled = false;
+    $('bmStart').textContent = '重新开始';
     return;
   }
 
+  $('bmStart').disabled = false;
+  $('bmStart').textContent = '再开一个（后台）';
+
+  // 关键：不 await。构建跑在后台，关窗、切页面都不影响。
+  跑构建(项, 文件, t, 连);
+}
+
+async function 跑构建(项, 文件, t, 连) {
+  const 日志 = (文, 类) => 任务.写日志(项, 文, 类);
+  const 步 = (s) => 任务.设步骤(项, s);
   try {
     let 结果;
-    if (构建模式 === 'official') {
-      结果 = await 官方构建({
-        类型: 项目.类型,
-        文件们: 文件,
-        日志: 构建日志,
-        步骤: 步骤渲染,
+    if (项.模式 === 'official') {
+      const 起 = await 提交官方({ 类型: 项.类型, 文件们: 文件, 日志 });
+      任务.设服务号(项, 起.id);
+      结果 = await 跟踪官方(起.id, {
+        日志, 步骤: 步,
+        信号: 项._停.signal,
+        闸门: 任务.闸门(项),
       });
-      const a = document.createElement('a');
-      a.href = 结果.地址;
-      a.download = 结果.名;
-      a.click();
-      构建日志(`✓ 拿到 ${结果.名}（${(结果.大小 / 1024).toFixed(0)} KB），已开始下载`, 'ok');
-      if (结果.运行页) 构建日志('构建记录：' + 结果.运行页);
+      任务.完成(项, 结果);
+      await 保存产物(项);
     } else {
       结果 = await 云端构建({
         令牌: 连.令牌,
         仓库: 仓库名(),
         文件们: 文件,
         后缀们: t.后缀,
-        日志: 构建日志,
-        步骤: 步骤渲染,
+        日志, 步骤: 步,
+        信号: 项._停.signal,
+        闸门: 任务.闸门(项),
       });
-      const 类型 = /\.apk$/i.test(结果.名) ? 'application/vnd.android.package-archive' : 'application/octet-stream';
-      const url = URL.createObjectURL(new Blob([结果.文件], { type: 类型 }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 结果.名;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 8000);
-      构建日志(`✓ 拿到 ${结果.名}（${(结果.大小 / 1024).toFixed(0)} KB），已开始下载`, 'ok');
-      构建日志('仓库：' + 结果.仓库地址);
+      任务.完成(项, { ...结果, 字节: 结果.文件 });
+      await 保存产物(项);
     }
 
     清屏();
-    写(`$ cxx build --type ${项目.类型} --cloud`, 'dim');
-    写(`\n✓ 真产物：${结果.名}（${(结果.大小 / 1024).toFixed(0)} KB）`, 'ok');
+    写(`$ cxx build --type ${项.类型} --cloud`, 'dim');
+    写(`\n✓ 真产物：${项.产物名}（${(项.产物大小 / 1024).toFixed(0)} KB）`, 'ok');
     写(`  由真工具链（${t.工具链}）编译，不是本地拼的 zip`, 'dim');
-    提示(`已产出 ${结果.名}`);
+    提示(`已产出 ${项.产物名}`);
   } catch (e) {
-    构建日志('✗ ' + e.message, 'err');
+    if (e && e.取消) return; // 用户自己取消的，不报错
+    任务.失败(项, e);
     清屏();
-    写(`✗ 打包失败：${e.message.split('\n')[0]}`, 'err');
+    写(`✗ 打包失败：${(e.message || '').split('\n')[0]}`, 'err');
     if (e.日志页) 写(`  完整日志：${e.日志页}`, 'dim');
-  } finally {
-    构建中 = false;
-    $('bmStart').disabled = false;
+  }
+}
+
+/** 把产物存到本地。官方任务只有地址，自备任务字节在内存里。 */
+async function 保存产物(t) {
+  try {
+    let url = '';
+    const 名 = t.产物名 || '产物';
+    if (t._字节) {
+      const 类型 = /\.apk$/i.test(名) ? 'application/vnd.android.package-archive' : 'application/octet-stream';
+      url = URL.createObjectURL(new Blob([t._字节], { type: 类型 }));
+    } else if (t.服务号) {
+      url = `/cxx/api/build/${t.服务号}/file`;
+    } else {
+      提示('产物已经不在了，重新构建一次吧');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 名;
+    a.click();
+    if (t._字节) setTimeout(() => URL.revokeObjectURL(url), 8000);
+    任务.标记已下载(t);
+  } catch (e) {
+    提示('下载失败：' + e.message);
   }
 }
 
@@ -1077,7 +1145,7 @@ async function 连接并构建() {
     const 我 = await 校验令牌(令牌);
     存连接(令牌, 我.login);
     设模式('own');
-    构建日志(`已连接 GitHub：${我.login}`);
+    提示(`已连接 GitHub：${我.login}`);
     await 开始构建();
   } catch (e) {
     提示('令牌不可用：' + e.message);
@@ -1396,8 +1464,9 @@ function 绑定() {
   $('btnBuild2').onclick = 打开构建面板;
   $('btnPkg').onclick = 导出工程;
   $('btnPkg2').onclick = 导出工程;
-  $('closeBuild').onclick = () => { $('buildMask').style.display = 'none'; };
-  $('buildMask').onclick = (e) => { if (e.target === $('buildMask')) $('buildMask').style.display = 'none'; };
+  $('closeBuild').onclick = 关构建面板;
+  $('buildMask').onclick = (e) => { if (e.target === $('buildMask')) 关构建面板(); };
+  $('btnTasks').onclick = () => 任务.开面板();
   $('ghConnect').onclick = 连接并构建;
   $('signKey').onchange = async () => {
     const f = $('signKey').files && $('signKey').files[0];
@@ -1434,6 +1503,26 @@ function 绑定() {
   $('modeOfficial').onclick = () => 设模式('official');
   $('modeOwn').onclick = () => 设模式('own');
   $('bmStart').onclick = 开始构建;
+  任务.设回调({
+    打开日志: (t) => {
+      绑定查看(t);
+      $('bmStart').textContent = t.状态 === 'done' ? '再开一个（后台）' : '再开一个（后台）';
+      $('bmStart').disabled = false;
+      设模式(t.模式);
+      $('buildMask').style.display = 'flex';
+    },
+    下载: 保存产物,
+    取消官方,
+  });
+  任务.绑面板事件();
+  任务.订阅((表) => {
+    if (!查看任务) return;
+    const 最新 = 任务.取(查看任务.id);
+    if (!最新) { 查看任务 = null; return; }
+    渲染任务日志(最新);
+    步骤渲染(最新.步骤);
+  });
+  任务.恢复({ 跟踪官方, 取消官方 });
   $('bmExport').onclick = () => { $('buildMask').style.display = 'none'; 导出工程(); };
   $('bmDisconnect').onclick = () => {
     清连接();
